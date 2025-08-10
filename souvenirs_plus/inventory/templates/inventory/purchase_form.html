@@ -1,0 +1,13 @@
+{% extends "inventory/base.html" %}
+{% block title %}Receive Stock{% endblock %}
+{% block content %}
+<div class="card p-4 shadow-sm">
+  <h4 class="mb-3">Receive Stock from Supplier</h4>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button class="btn btn-success">Add Stock</button>
+    <a href="{% url 'product_list' %}" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+{% endblock %}

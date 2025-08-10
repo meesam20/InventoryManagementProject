@@ -1,0 +1,33 @@
+{% extends "inventory/base.html" %}
+{% block title %}Suppliers{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-md-5">
+    <div class="card p-3">
+      <h5 class="mb-3">Add Supplier</h5>
+      <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button class="btn btn-primary">Save</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-md-7">
+    <div class="card p-3">
+      <h5 class="mb-3">Supplier List</h5>
+      <ul class="list-group">
+        {% for s in suppliers %}
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <span>{{ s.name }}</span>
+            <small class="text-muted">{{ s.email }} {{ s.phone }}</small>
+          </li>
+        {% empty %}
+          <li class="list-group-item text-muted">No suppliers yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "inventory/base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a class="btn btn-primary" href="{% url 'product_list' %}">Manage Products</a>
+  <a class="btn btn-outline-primary" href="{% url 'products_out' %}">Out of Stock</a>
+  <a class="btn btn-outline-primary" href="{% url 'products_low' %}">Low Stock</a>
+  <a class="btn btn-success" href="{% url 'purchase_create' %}">Receive Stock</a>
+  <a class="btn btn-outline-success" href="{% url 'product_create' %}">Add Product</a>
+  <a class="btn btn-outline-secondary" href="{% url 'supplier_list_create' %}">Suppliers</a>
+  <a class="btn btn-outline-secondary" href="{% url 'category_list_create' %}">Categories</a>
+  <a class="btn btn-outline-dark" href="/admin/">Admin</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-4">
+    <div class="card p-3"><h6>Total Products</h6><h3>{{ total_products }}</h3></div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-3"><h6>Out of Stock</h6><h3>{{ out_of_stock }}</h3></div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-3"><h6>Low Stock (≤5)</h6><h3>{{ low_stock }}</h3></div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-md-6">
+    <div class="card p-3">
+      <h5 class="mb-3">Top Sellers (Last 30 days)</h5>
+      <canvas id="topSellers"></canvas>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card p-3">
+      <h5 class="mb-3">Top Products (Total Qty)</h5>
+      <canvas id="monthly"></canvas>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const topData = {{ top_sellers|safe }};
+const monthlyData = {{ monthly|safe }};
+
+new Chart(document.getElementById('topSellers'), {
+  type: 'bar',
+  data: {
+    labels: topData.map(x => x.product__name),
+    datasets: [{ label: 'Qty', data: topData.map(x => x.qty) }]
+  }
+});
+
+new Chart(document.getElementById('monthly'), {
+  type: 'bar',
+  data: {
+    labels: monthlyData.map(x => x.product__name),
+    datasets: [{ label: 'Qty', data: monthlyData.map(x => x.total_qty) }]
+  }
+});
+</script>
+{% endblock %}

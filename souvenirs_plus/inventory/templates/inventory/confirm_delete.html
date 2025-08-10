@@ -1,0 +1,12 @@
+{% extends "inventory/base.html" %}
+{% block title %}Confirm Delete{% endblock %}
+{% block content %}
+<div class="card p-4 shadow-sm">
+  <h4 class="mb-3">Delete {{ type }}: {{ object }}</h4>
+  <form method="post">
+    {% csrf_token %}
+    <button class="btn btn-danger">Yes, delete</button>
+    <a href="{% url 'product_list' %}" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+{% endblock %}
