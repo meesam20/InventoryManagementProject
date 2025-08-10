@@ -1,15 +1,15 @@
+from datetime import timedelta
+
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Sum, F
+from django.db.models import Sum, F, Q
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib import messages
 from django.utils.timezone import now
-from datetime import timedelta
-from django.contrib.auth.decorators import login_required
-from .models import Product
 
 from .models import Product, Category, Supplier, Purchase, Sale
 from .forms import ProductForm, CategoryForm, SupplierForm, PurchaseForm, SaleForm
+
 
 @login_required
 def dashboard(request):
@@ -20,18 +20,21 @@ def dashboard(request):
 
     # Top sellers last 30 days
     since = now() - timedelta(days=30)
-    top_sellers = (Sale.objects
-                   .filter(created_at__gte=since)
-                   .values('product__name')
-                   .annotate(qty=Sum('quantity'))
-                   .order_by('-qty')[:10])
+    top_sellers = (
+        Sale.objects
+        .filter(created_at__gte=since)
+        .values('product__name')
+        .annotate(qty=Sum('quantity'))
+        .order_by('-qty')[:10]
+    )
 
-    # Monthly sales (qty) for simple chart
-    # Aggregate by month (SQLite-friendly way)
-    monthly = (Sale.objects
-               .values('product__name')
-               .annotate(total_qty=Sum('quantity'))
-               .order_by('-total_qty')[:5])  # top 5 by qty overall (simple)
+    # Simple overall top products (by total qty)
+    monthly = (
+        Sale.objects
+        .values('product__name')
+        .annotate(total_qty=Sum('quantity'))
+        .order_by('-total_qty')[:5]
+    )
 
     context = {
         'total_products': total_products,
@@ -42,14 +45,18 @@ def dashboard(request):
     }
     return render(request, 'inventory/dashboard.html', context)
 
-#@login_required
-#def product_list(request):
-  #  products = Product.objects.select_related('category', 'supplier').order_by('name')
-   # return render(request, 'inventory/product_list.html', {'products': products})
 
 @login_required
 def product_list(request, filter=None):
-    qs = Product.objects.select_related('category', 'supplier').order_by('name')
+    """
+    Products list with:
+      - optional filter via URL name (available/low/out)
+      - search via ?q= (matches product name, category name, supplier name)
+    """
+    q = (request.GET.get('q') or '').strip()
+    qs = Product.objects.select_related('category', 'supplier')
+
+    # filter from url route or querystring
     flt = filter or request.GET.get('filter')
     if flt == 'available':
         qs = qs.filter(quantity__gt=0)
@@ -57,7 +64,26 @@ def product_list(request, filter=None):
         qs = qs.filter(quantity__gt=0, quantity__lte=5)
     elif flt == 'out':
         qs = qs.filter(quantity=0)
-    return render(request, 'inventory/product_list.html', {'products': qs, 'filter_by': flt or 'all'})
+
+    # search
+    if q:
+        qs = qs.filter(
+            Q(name__icontains=q) |
+            Q(category__name__icontains=q) |
+            Q(supplier__name__icontains=q)
+        )
+
+    qs = qs.order_by('name')
+
+    return render(
+        request,
+        'inventory/product_list.html',
+        {
+            'products': qs,
+            'filter_by': flt or 'all',
+            'q': q,
+        }
+    )
 
 
 @login_required
@@ -72,6 +98,7 @@ def product_create(request):
         form = ProductForm()
     return render(request, 'inventory/product_form.html', {'form': form, 'title': 'Add Product'})
 
+
 @login_required
 def product_edit(request, pk):
     product = get_object_or_404(Product, pk=pk)
@@ -85,6 +112,7 @@ def product_edit(request, pk):
         form = ProductForm(instance=product)
     return render(request, 'inventory/product_form.html', {'form': form, 'title': 'Edit Product'})
 
+
 @login_required
 def product_delete(request, pk):
     product = get_object_or_404(Product, pk=pk)
@@ -94,13 +122,17 @@ def product_delete(request, pk):
         return redirect('product_list')
     return render(request, 'inventory/confirm_delete.html', {'object': product, 'type': 'Product'})
 
+
 @login_required
 @transaction.atomic
 def sell_inline(request, pk):
     """Sell from list (decrease quantity)"""
     product = get_object_or_404(Product, pk=pk)
     if request.method == 'POST':
-        qty = int(request.POST.get('quantity', 0))
+        try:
+            qty = int(request.POST.get('quantity', 0))
+        except ValueError:
+            qty = 0
         price = request.POST.get('unit_price') or product.unit_price
         if qty <= 0:
             messages.error(request, "Enter a positive quantity.")
@@ -112,6 +144,7 @@ def sell_inline(request, pk):
             Product.objects.filter(pk=product.pk).update(quantity=F('quantity') - qty)
             messages.success(request, f"Sold {qty} × {product.name}.")
     return redirect('product_list')
+
 
 @login_required
 @transaction.atomic
@@ -131,6 +164,7 @@ def purchase_create(request):
         form = PurchaseForm()
     return render(request, 'inventory/purchase_form.html', {'form': form})
 
+
 @login_required
 def supplier_list_create(request):
     if request.method == 'POST':
@@ -143,6 +177,7 @@ def supplier_list_create(request):
         form = SupplierForm()
     suppliers = Supplier.objects.order_by('name')
     return render(request, 'inventory/supplier_list.html', {'form': form, 'suppliers': suppliers})
+
 
 @login_required
 def category_list_create(request):
